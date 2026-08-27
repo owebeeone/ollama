@@ -20,7 +20,13 @@ jobs:
       - name: Build ollama.exe
         shell: bash
         run: |
-          go build -v -ldflags "-X github.com/ollama/ollama/version.Version=0.33.0-dabeest" -o ollama.exe .
+          go build -trimpath -ldflags "-s -w -linkmode external -extldflags=-static -X=github.com/ollama/ollama/version.Version=0.33.0-dabeest -X=github.com/ollama/ollama/server.mode=release" -o ollama.exe .
+      - name: Verify static link (no mingw runtime imports)
+        shell: bash
+        run: |
+          if grep -q libwinpthread-1.dll ollama.exe; then echo "FAIL: dynamic libwinpthread import"; exit 1; fi
+          if grep -q libgcc_s_seh ollama.exe; then echo "FAIL: dynamic libgcc import"; exit 1; fi
+          echo "static: OK"
       - name: Smoke test binary
         shell: bash
         run: ./ollama.exe -v
