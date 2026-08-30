@@ -2697,6 +2697,22 @@ func (s *Server) ChatHandler(c *gin.Context) {
 		truncate = false
 	}
 	promptOpts := optionsForPrompt(opts, r)
+
+	// Report an over-long prompt instead of silently truncating it, when the
+	// caller asked to be told. Rendering with truncate=false yields the full
+	// prompt so it can be measured against the context window.
+	if req.ReportOverflow != nil && *req.ReportOverflow && promptOpts.NumCtx > 0 {
+		full, _, ferr := chatPrompt(c.Request.Context(), m, r.Tokenize, promptOpts, msgs, processedTools, req.Think, false)
+		if ferr == nil {
+			if toks, terr := r.Tokenize(c.Request.Context(), full); terr == nil && len(toks) > promptOpts.NumCtx {
+				c.JSON(http.StatusRequestEntityTooLarge, gin.H{
+					"error": fmt.Sprintf("prompt is too long: %d tokens > %d maximum", len(toks), promptOpts.NumCtx),
+				})
+				return
+			}
+		}
+	}
+
 	prompt, media, err := chatPrompt(c.Request.Context(), m, r.Tokenize, promptOpts, msgs, processedTools, req.Think, truncate)
 	if err != nil {
 		slog.Error("chat prompt error", "error", err)
