@@ -1,0 +1,36 @@
+name: dabeest-build
+on:
+  push:
+    branches: ["v0.40.21-dabeest"]
+  workflow_dispatch:
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Toolchain info
+        shell: bash
+        run: |
+          go version
+          gcc --version || echo "no gcc on PATH"
+      - name: Build ollama.exe
+        shell: bash
+        run: |
+          go build -trimpath -ldflags "-s -w -linkmode external -extldflags=-static -X=github.com/ollama/ollama/version.Version=0.40.21-dabeest -X=github.com/ollama/ollama/server.mode=release" -o ollama.exe .
+      - name: Verify static link (no mingw runtime imports)
+        shell: bash
+        run: |
+          if grep -q libwinpthread-1.dll ollama.exe; then echo "FAIL: dynamic libwinpthread import"; exit 1; fi
+          if grep -q libgcc_s_seh ollama.exe; then echo "FAIL: dynamic libgcc import"; exit 1; fi
+          echo "static: OK"
+      - name: Smoke test binary
+        shell: bash
+        run: ./ollama.exe -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ollama-exe-windows
+          path: ollama.exe

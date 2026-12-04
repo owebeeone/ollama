@@ -432,13 +432,17 @@ func FromMessagesRequest(r MessagesRequest, thinking ...*model.Thinking) (*api.C
 	}
 
 	stream := r.Stream
+	// The Anthropic API reports an over-long prompt rather than silently
+	// dropping history, so clients can compact and retry. Match that.
+	reportOverflow := true
 	convertedRequest := &api.ChatRequest{
-		Model:    r.Model,
-		Messages: messages,
-		Options:  options,
-		Stream:   &stream,
-		Tools:    tools,
-		Think:    think,
+		Model:          r.Model,
+		Messages:       messages,
+		Options:        options,
+		Stream:         &stream,
+		Tools:          tools,
+		Think:          think,
+		ReportOverflow: &reportOverflow,
 	}
 	logutil.Trace("anthropic: converted request", "req", TraceChatRequest(convertedRequest))
 

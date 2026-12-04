@@ -174,6 +174,13 @@ type ChatRequest struct {
 	// when hitting the context length limit instead of erroring.
 	Shift *bool `json:"shift,omitempty"`
 
+	// ReportOverflow, when set to true, returns a 413 error if the rendered
+	// prompt exceeds the context length instead of truncating the history.
+	// Clients that manage their own context (and can summarize and retry)
+	// must be told: silent truncation is indistinguishable from success
+	// while the model silently loses most of the conversation.
+	ReportOverflow *bool `json:"report_overflow,omitempty"`
+
 	// DebugRenderOnly is a debug option that, when set to true, returns the rendered
 	// template instead of calling the model.
 	DebugRenderOnly bool `json:"_debug_render_only,omitempty"`
